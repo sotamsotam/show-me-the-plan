@@ -1,6 +1,6 @@
 'use client';
 
-import { signIn } from 'next-auth/react';
+import { signIn, signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { TurnstileInstance } from '@marsidev/react-turnstile';
@@ -11,7 +11,7 @@ import SiteFooter from '@/components/SiteFooter';
 import TurnstileWidget from '@/components/TurnstileWidget';
 import { isTurnstileWidgetEnabled, TURNSTILE_VERIFICATION_FAILED_MESSAGE } from '@/lib/turnstile-client';
 import { SERVICE_NAME } from '@/content/marketing/common';
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 
 const inputClassName =
   'w-full rounded-xl border border-gray-200 bg-gray-50/80 px-3.5 py-2.5 text-sm text-gray-900 outline-none transition-[border-color,box-shadow,background-color] placeholder:text-gray-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10';
@@ -22,6 +22,7 @@ export default function LoginForm() {
   const rawCallbackUrl = searchParams.get('callbackUrl');
   const registered = searchParams.get('registered') === 'true';
   const reset = searchParams.get('reset') === 'success';
+  const sessionExpired = searchParams.get('sessionExpired') === '1';
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -30,6 +31,15 @@ export default function LoginForm() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileInstance>(null);
   const turnstileRequired = isTurnstileWidgetEnabled();
+  const clearedExpiredSessionRef = useRef(false);
+
+  useEffect(() => {
+    if (!sessionExpired || clearedExpiredSessionRef.current) {
+      return;
+    }
+    clearedExpiredSessionRef.current = true;
+    void signOut({ redirect: false });
+  }, [sessionExpired]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -126,6 +136,12 @@ export default function LoginForm() {
             {reset && (
               <p className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
                 비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.
+              </p>
+            )}
+
+            {sessionExpired && (
+              <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                로그인 세션이 만료되었습니다. 다시 로그인해 주세요.
               </p>
             )}
 

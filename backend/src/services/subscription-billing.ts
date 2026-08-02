@@ -8,6 +8,7 @@ import { decryptBillingSecret, encryptBillingSecret } from './billing-crypto';
 import {
   clearDiscountAfterOneTimeUse,
   getSubscriptionByUserId,
+  isComplimentarySubscription,
   isPeriodActive,
   resolvePlanForSubscription,
 } from './subscription';
@@ -45,6 +46,7 @@ type SubscriptionRow = {
   discountEndsAt?: string | Date | null;
   pointBalance?: number | null;
   usePointsOnNextBilling?: boolean | null;
+  complimentary?: boolean | null;
   plan?: PlanRow | null;
   user?: { id: number } | number | null;
 };
@@ -438,6 +440,7 @@ export async function listRenewalCandidates(
       cancelAtPeriodEnd: false,
       currentPeriodEnd: { $lte: now.toISOString() },
       pgBillingKey: { $notNull: true },
+      $or: [{ complimentary: false }, { complimentary: { $null: true } }],
     },
     populate: ['plan', 'user'],
   })) as SubscriptionRow[];
@@ -445,6 +448,10 @@ export async function listRenewalCandidates(
   const candidates: RenewalCandidate[] = [];
 
   for (const row of rows) {
+    if (isComplimentarySubscription(row)) {
+      continue;
+    }
+
     const userId = resolveUserId(row.user);
 
     if (!userId || !row.pgBillingKey) {

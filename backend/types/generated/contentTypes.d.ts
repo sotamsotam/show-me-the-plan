@@ -683,6 +683,10 @@ export interface ApiSubscriptionSubscription
     cancelAtPeriodEnd: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     canceledAt: Schema.Attribute.DateTime;
+    complimentary: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    complimentaryGrantedAt: Schema.Attribute.DateTime;
+    complimentaryGrantedBy: Schema.Attribute.String;
+    complimentaryNote: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

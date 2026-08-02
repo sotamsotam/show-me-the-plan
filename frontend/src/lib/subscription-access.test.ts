@@ -11,6 +11,9 @@ describe('buildSubscriptionSession', () => {
     const session = buildSubscriptionSession({
       status: 'trialing',
       isAccessAllowed: true,
+      complimentary: false,
+      complimentaryGrantedAt: null,
+      complimentaryNote: null,
       trialStartedAt: '2026-01-01T00:00:00.000Z',
       currentPeriodStart: '2026-01-01T00:00:00.000Z',
       currentPeriodEnd: '2026-01-15T00:00:00.000Z',
@@ -18,6 +21,8 @@ describe('buildSubscriptionSession', () => {
       hasBillingKey: false,
       plan: null,
       nextBilling: { planPrice: 4900, discountAmount: 0, pointAmountUsed: 0, billedAmount: 4900, skipPgCharge: false },
+      pointBalance: 0,
+      usePointsOnNextBilling: false,
     });
 
     expect(session).toMatchObject({

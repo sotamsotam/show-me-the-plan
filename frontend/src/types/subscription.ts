@@ -25,6 +25,9 @@ export interface SubscriptionPlanSummary {
 export interface SubscriptionSummary {
   status: SubscriptionStatus;
   isAccessAllowed: boolean;
+  complimentary: boolean;
+  complimentaryGrantedAt: string | null;
+  complimentaryNote: string | null;
   trialStartedAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;

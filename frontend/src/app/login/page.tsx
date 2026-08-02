@@ -12,7 +12,8 @@ export default async function LoginPage({
 }) {
   const session = await getServerSession(authOptions);
 
-  if (session?.user) {
+  // Strapi JWT만 만료된 경우 NextAuth 쿠키는 남을 수 있음 → 로그인 루프 방지
+  if (session?.user && !session.error) {
     redirect(resolvePostLoginPath(session.user, searchParams?.callbackUrl));
   }
 

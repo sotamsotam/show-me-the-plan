@@ -41,6 +41,7 @@ export default async function OpsSubscriptionsPage({
       cancelAtPeriodEnd: boolean;
       nextBillingAmount: number | null;
       hasDiscount: boolean;
+      complimentary?: boolean;
     }>;
     page: number;
     pageSize: number;

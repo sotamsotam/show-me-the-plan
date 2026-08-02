@@ -100,6 +100,19 @@
     "usePointsOnNextBilling": {
       "type": "boolean",
       "default": false
+    },
+    "complimentary": {
+      "type": "boolean",
+      "default": false
+    },
+    "complimentaryGrantedAt": {
+      "type": "datetime"
+    },
+    "complimentaryGrantedBy": {
+      "type": "string"
+    },
+    "complimentaryNote": {
+      "type": "string"
     }
   }
 }

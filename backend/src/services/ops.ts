@@ -32,6 +32,10 @@ type SubscriptionRow = {
   discountPercent?: number | null;
   discountFixedAmount?: number | null;
   overridePrice?: number | null;
+  complimentary?: boolean | null;
+  complimentaryGrantedAt?: string | Date | null;
+  complimentaryGrantedBy?: string | null;
+  complimentaryNote?: string | null;
   user?: { id: number; username?: string; email?: string } | number | null;
 };
 
@@ -271,6 +275,7 @@ export type OpsSubscriptionListItem = {
   cancelAtPeriodEnd: boolean;
   nextBillingAmount: number | null;
   hasDiscount: boolean;
+  complimentary: boolean;
 };
 
 export async function listOpsSubscriptions(
@@ -326,7 +331,10 @@ export async function listOpsSubscriptions(
           })) as { username?: string; email?: string } | null);
 
     const synced = await syncSubscriptionExpiry(strapi, subscription as never, now);
-    const nextBilling = await resolveNextBillingBreakdown(strapi, synced, now);
+    const complimentary = subscription.complimentary === true;
+    const nextBilling = complimentary
+      ? null
+      : await resolveNextBillingBreakdown(strapi, synced, now);
 
     const hasDiscount =
       (subscription.discountPercent ?? 0) > 0 ||
@@ -342,6 +350,7 @@ export async function listOpsSubscriptions(
       cancelAtPeriodEnd: synced.cancelAtPeriodEnd ?? false,
       nextBillingAmount: nextBilling?.billedAmount ?? null,
       hasDiscount,
+      complimentary,
     });
   }
 
@@ -416,6 +425,14 @@ export async function getOpsSubscriptionDetail(strapi: Core.Strapi, userId: numb
           discountNote: subscription.discountNote ?? null,
           discountGrantedAt: toIso(subscription.discountGrantedAt),
           discountGrantedBy: subscription.discountGrantedBy ?? null,
+        }
+      : null,
+    complimentary: subscription
+      ? {
+          complimentary: subscription.complimentary === true,
+          complimentaryGrantedAt: toIso(subscription.complimentaryGrantedAt),
+          complimentaryGrantedBy: subscription.complimentaryGrantedBy ?? null,
+          complimentaryNote: subscription.complimentaryNote?.trim() || null,
         }
       : null,
     points: subscription
@@ -618,6 +635,96 @@ export async function updateOpsSubscriptionPoints(
 
   return {
     pointBalance,
+    subscription: summary,
+  };
+}
+
+export type OpsComplimentaryInput = {
+  complimentary: boolean;
+  complimentaryNote?: string | null;
+};
+
+export function normalizeOpsComplimentaryInput(
+  body: Record<string, unknown>
+): OpsComplimentaryInput {
+  if (body.complimentary === undefined) {
+    throw new Error('complimentary is required.');
+  }
+
+  const complimentary =
+    body.complimentary === true || body.complimentary === 'true'
+      ? true
+      : body.complimentary === false || body.complimentary === 'false'
+        ? false
+        : null;
+
+  if (complimentary == null) {
+    throw new Error('complimentary must be a boolean.');
+  }
+
+  const complimentaryNote =
+    body.complimentaryNote === undefined
+      ? undefined
+      : body.complimentaryNote == null
+        ? null
+        : String(body.complimentaryNote).trim() || null;
+
+  return {
+    complimentary,
+    complimentaryNote,
+  };
+}
+
+export async function updateOpsSubscriptionComplimentary(
+  strapi: Core.Strapi,
+  userId: number,
+  input: OpsComplimentaryInput,
+  grantedBy: string
+) {
+  const subscription = await getSubscriptionByUserId(strapi, userId);
+  if (!subscription) {
+    return null;
+  }
+
+  if (input.complimentary) {
+    await strapi.db.query(SUBSCRIPTION_UID).update({
+      where: { id: subscription.id },
+      data: {
+        complimentary: true,
+        complimentaryGrantedAt: new Date(),
+        complimentaryGrantedBy: grantedBy,
+        complimentaryNote:
+          input.complimentaryNote === undefined
+            ? subscription.complimentaryNote ?? null
+            : input.complimentaryNote,
+        status: 'active',
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+      },
+    });
+  } else {
+    await strapi.db.query(SUBSCRIPTION_UID).update({
+      where: { id: subscription.id },
+      data: {
+        complimentary: false,
+        complimentaryGrantedAt: null,
+        complimentaryGrantedBy: null,
+        complimentaryNote: null,
+      },
+    });
+
+    const refreshed = await getSubscriptionByUserId(strapi, userId);
+    if (refreshed) {
+      await syncSubscriptionExpiry(strapi, refreshed);
+    }
+  }
+
+  const summary = await getSubscriptionSummaryForUser(strapi, userId);
+
+  return {
+    complimentary: summary?.complimentary ?? false,
+    complimentaryGrantedAt: summary?.complimentaryGrantedAt ?? null,
+    complimentaryNote: summary?.complimentaryNote ?? null,
     subscription: summary,
   };
 }

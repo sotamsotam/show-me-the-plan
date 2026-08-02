@@ -38,6 +38,10 @@ type SubscriptionRow = {
   discountGrantedBy?: string | null;
   pointBalance?: number | null;
   usePointsOnNextBilling?: boolean | null;
+  complimentary?: boolean | null;
+  complimentaryGrantedAt?: string | Date | null;
+  complimentaryGrantedBy?: string | null;
+  complimentaryNote?: string | null;
   plan?: {
     id: number;
     code?: string;
@@ -141,11 +145,21 @@ export function isPeriodActive(
   return periodEnd != null && periodEnd > now;
 }
 
+export function isComplimentarySubscription(
+  subscription: Pick<SubscriptionRow, 'complimentary'> | null | undefined
+): boolean {
+  return subscription?.complimentary === true;
+}
+
 export async function syncSubscriptionExpiry(
   strapi: Core.Strapi,
   subscription: SubscriptionRow,
   now = new Date()
 ): Promise<SubscriptionRow> {
+  if (isComplimentarySubscription(subscription)) {
+    return subscription;
+  }
+
   if (!isPeriodActive(subscription, now) && subscription.status !== 'expired') {
     const updated = (await strapi.db.query(SUBSCRIPTION_UID).update({
       where: { id: subscription.id },
@@ -168,6 +182,10 @@ export async function hasActiveSubscription(
 
   if (!subscription) {
     return false;
+  }
+
+  if (isComplimentarySubscription(subscription)) {
+    return true;
   }
 
   const synced = await syncSubscriptionExpiry(strapi, subscription, now);
@@ -228,6 +246,9 @@ export async function resolveNextBillingBreakdown(
 export type SubscriptionSummary = {
   status: SubscriptionStatus;
   isAccessAllowed: boolean;
+  complimentary: boolean;
+  complimentaryGrantedAt: string | null;
+  complimentaryNote: string | null;
   trialStartedAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
@@ -260,18 +281,25 @@ export async function getSubscriptionSummaryForUser(
   }
 
   subscription = await syncSubscriptionExpiry(strapi, subscription, now);
+  const complimentary = isComplimentarySubscription(subscription);
   const plan = await resolvePlanForSubscription(strapi, subscription);
-  const nextBilling = plan
-    ? resolveBillingAmount(plan.price, subscription, now)
-    : null;
+  const nextBilling =
+    !complimentary && plan
+      ? resolveBillingAmount(plan.price, subscription, now)
+      : null;
 
   const isAccessAllowed =
-    isAccessAllowedStatus(subscription.status) &&
-    isPeriodActive(subscription, now);
+    complimentary ||
+    (isAccessAllowedStatus(subscription.status) &&
+      isPeriodActive(subscription, now));
 
   return {
     status: subscription.status,
     isAccessAllowed,
+    complimentary,
+    complimentaryGrantedAt:
+      toDate(subscription.complimentaryGrantedAt)?.toISOString() ?? null,
+    complimentaryNote: subscription.complimentaryNote?.trim() || null,
     trialStartedAt: toDate(subscription.trialStartedAt)?.toISOString() ?? null,
     currentPeriodStart:
       toDate(subscription.currentPeriodStart)?.toISOString() ?? null,
@@ -335,12 +363,17 @@ export async function expireDueSubscriptions(
     where: {
       status: { $in: ['trialing', 'active', 'past_due', 'canceled'] },
       currentPeriodEnd: { $lt: now.toISOString() },
+      $or: [{ complimentary: false }, { complimentary: { $null: true } }],
     },
   })) as SubscriptionRow[];
 
   let updated = 0;
 
   for (const row of dueRows) {
+    if (isComplimentarySubscription(row)) {
+      continue;
+    }
+
     await strapi.db.query(SUBSCRIPTION_UID).update({
       where: { id: row.id },
       data: { status: 'expired' },
@@ -373,6 +406,10 @@ export async function expireSubscriptionForQa(
     data: {
       status: 'expired',
       currentPeriodEnd: yesterday,
+      complimentary: false,
+      complimentaryGrantedAt: null,
+      complimentaryGrantedBy: null,
+      complimentaryNote: null,
     },
   });
 

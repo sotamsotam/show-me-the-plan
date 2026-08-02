@@ -4,6 +4,10 @@ import { getToken } from 'next-auth/jwt';
 import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
 import { buildSubscriptionSession } from '@/lib/subscription-access';
+import {
+  STRAPI_JWT_EXPIRED_ERROR,
+  isStrapiJwtExpired,
+} from '@/lib/strapi-jwt';
 import { verifyTurnstileToken } from '@/lib/turnstile';
 import type { AccountInfo } from '@/types/school';
 
@@ -98,6 +102,7 @@ export const authOptions: NextAuthOptions = {
         token.schoolLevel = user.schoolLevel ?? null;
         token.isOperator = user.isOperator === true;
         token.subscription = user.subscription ?? null;
+        delete token.error;
       }
 
       if (trigger === 'update' && session) {
@@ -109,9 +114,21 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
+      if (
+        token.error === STRAPI_JWT_EXPIRED_ERROR ||
+        isStrapiJwtExpired(typeof token.strapiJwt === 'string' ? token.strapiJwt : '')
+      ) {
+        token.strapiJwt = '';
+        token.error = STRAPI_JWT_EXPIRED_ERROR;
+      }
+
       return token;
     },
     async session({ session, token }) {
+      if (token.error === STRAPI_JWT_EXPIRED_ERROR) {
+        session.error = STRAPI_JWT_EXPIRED_ERROR;
+      }
+
       if (session.user) {
         session.user.id = token.id;
         session.user.email = token.email as string;
@@ -147,5 +164,10 @@ export async function getServerStrapiJwt(
     secret: process.env.NEXTAUTH_SECRET,
   });
 
-  return token?.strapiJwt ?? null;
+  const jwt = token?.strapiJwt ?? null;
+  if (!jwt || isStrapiJwtExpired(jwt)) {
+    return null;
+  }
+
+  return jwt;
 }

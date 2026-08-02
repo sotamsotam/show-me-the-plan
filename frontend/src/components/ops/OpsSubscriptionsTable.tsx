@@ -9,6 +9,7 @@ export type OpsSubscriptionRow = {
   cancelAtPeriodEnd: boolean;
   nextBillingAmount: number | null;
   hasDiscount: boolean;
+  complimentary?: boolean;
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -73,6 +74,9 @@ export function OpsSubscriptionsTable({ items }: { items: OpsSubscriptionRow[] }
               </td>
               <td className="px-4 py-3">
                 {STATUS_LABEL[item.status] ?? item.status}
+                {item.complimentary ? (
+                  <span className="ml-1 text-xs text-emerald-400">영구 무료</span>
+                ) : null}
                 {item.cancelAtPeriodEnd ? (
                   <span className="ml-1 text-xs text-amber-400">해지 예약</span>
                 ) : null}

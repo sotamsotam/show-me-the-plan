@@ -85,6 +85,22 @@ describe('hasActiveSubscription', () => {
       hasActiveSubscription(strapi, 1, new Date('2026-06-20T00:00:00.000Z'))
     ).resolves.toBe(false);
   });
+
+  it('returns true for complimentary even when period ended', async () => {
+    const strapi = createMockStrapi({
+      profile: { schoolLevel: 'high' },
+      subscription: {
+        id: 1,
+        status: 'expired',
+        complimentary: true,
+        currentPeriodEnd: '2026-06-01T00:00:00.000Z',
+      },
+    });
+
+    await expect(
+      hasActiveSubscription(strapi, 1, new Date('2026-06-20T00:00:00.000Z'))
+    ).resolves.toBe(true);
+  });
 });
 
 describe('syncSubscriptionExpiry', () => {
@@ -108,6 +124,30 @@ describe('syncSubscriptionExpiry', () => {
     );
 
     expect(synced.status).toBe('expired');
+  });
+
+  it('does not expire complimentary subscriptions past period end', async () => {
+    const strapi = createMockStrapi({
+      subscription: {
+        id: 1,
+        status: 'active',
+        complimentary: true,
+        currentPeriodEnd: '2026-06-01T00:00:00.000Z',
+      },
+    });
+
+    const synced = await syncSubscriptionExpiry(
+      strapi,
+      {
+        id: 1,
+        status: 'active',
+        complimentary: true,
+        currentPeriodEnd: '2026-06-01T00:00:00.000Z',
+      },
+      new Date('2026-06-20T00:00:00.000Z')
+    );
+
+    expect(synced.status).toBe('active');
   });
 });
 

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function AppEntryPage() {
   const session = await getServerSession(authOptions);
 
-  if (session?.user) {
+  if (session?.user && !session.error) {
     redirect(getDefaultDashboardPathFromSession(session.user));
   }
 

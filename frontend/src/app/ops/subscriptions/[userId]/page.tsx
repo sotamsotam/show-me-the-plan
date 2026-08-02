@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import OpsComplimentaryEditor from '@/components/ops/OpsComplimentaryEditor';
 import OpsDiscountEditor from '@/components/ops/OpsDiscountEditor';
 import OpsPointsEditor from '@/components/ops/OpsPointsEditor';
 import { fetchOpsInternal } from '@/lib/ops/auth';
@@ -45,6 +46,9 @@ export default async function OpsSubscriptionDetailPage({
     subscription: {
       status: string;
       isAccessAllowed: boolean;
+      complimentary: boolean;
+      complimentaryGrantedAt: string | null;
+      complimentaryNote: string | null;
       currentPeriodStart: string | null;
       currentPeriodEnd: string | null;
       cancelAtPeriodEnd: boolean;
@@ -69,6 +73,12 @@ export default async function OpsSubscriptionDetailPage({
       discountNote: string | null;
       discountGrantedAt: string | null;
       discountGrantedBy: string | null;
+    } | null;
+    complimentary: {
+      complimentary: boolean;
+      complimentaryGrantedAt: string | null;
+      complimentaryGrantedBy: string | null;
+      complimentaryNote: string | null;
     } | null;
     points: {
       pointBalance: number;
@@ -95,8 +105,16 @@ export default async function OpsSubscriptionDetailPage({
     );
   }
 
-  const { user, profile, subscription, discount, points, paymentHistory, managerCount } =
-    result.data;
+  const {
+    user,
+    profile,
+    subscription,
+    discount,
+    complimentary,
+    points,
+    paymentHistory,
+    managerCount,
+  } = result.data;
 
   return (
     <div className="space-y-6">
@@ -149,6 +167,12 @@ export default async function OpsSubscriptionDetailPage({
             <div>
               <dt className="text-slate-500">접근</dt>
               <dd>{subscription.isAccessAllowed ? '허용' : '차단'}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">영구 무료</dt>
+              <dd className={subscription.complimentary ? 'text-emerald-300' : undefined}>
+                {subscription.complimentary ? '예' : '아니오'}
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">기간</dt>
@@ -221,6 +245,10 @@ export default async function OpsSubscriptionDetailPage({
             </div>
           </dl>
         </section>
+      ) : null}
+
+      {subscription ? (
+        <OpsComplimentaryEditor userId={userId} initial={complimentary} />
       ) : null}
 
       {subscription ? <OpsDiscountEditor userId={userId} initial={discount} /> : null}

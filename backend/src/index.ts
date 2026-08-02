@@ -13,9 +13,11 @@ import {
   listOpsPendingManagers,
   listOpsSubscriptions,
   markManagerPendingForQa,
+  normalizeOpsComplimentaryInput,
   normalizeOpsDiscountInput,
   previewOpsSubscriptionDiscount,
   rejectOpsManager,
+  updateOpsSubscriptionComplimentary,
   updateOpsSubscriptionDiscount,
   updateOpsSubscriptionPoints,
 } from './services/ops';
@@ -921,6 +923,45 @@ function registerOpsRoutes(strapi: Core.Strapi) {
           ctx.body = result;
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Invalid point input';
+          return ctx.badRequest(message);
+        }
+      },
+      config: { auth: false },
+    },
+    {
+      method: 'PATCH',
+      path: '/api/ops/internal/subscriptions/:userId/complimentary',
+      handler: async (ctx) => {
+        if (!assertOpsInternalAccess(ctx)) {
+          return;
+        }
+
+        const userId = Number(ctx.params.userId);
+        if (!Number.isFinite(userId) || userId <= 0) {
+          return ctx.badRequest('Invalid userId');
+        }
+
+        const grantedBy = readOpsOperatorLabel(ctx.request.headers['x-ops-operator']);
+
+        try {
+          const input = normalizeOpsComplimentaryInput(
+            (ctx.request.body ?? {}) as Record<string, unknown>
+          );
+          const result = await updateOpsSubscriptionComplimentary(
+            strapi,
+            userId,
+            input,
+            grantedBy
+          );
+
+          if (!result) {
+            return ctx.notFound('Subscription not found');
+          }
+
+          ctx.body = result;
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Invalid complimentary input';
           return ctx.badRequest(message);
         }
       },

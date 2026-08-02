@@ -153,76 +153,88 @@ export default function BillingSettingsClient() {
           <div>
             <p className="text-sm text-gray-500">현재 상태</p>
             <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">
-              {subscription?.status
-                ? formatSubscriptionStatus(subscription.status)
-                : '알 수 없음'}
+              {subscription?.complimentary
+                ? '영구 무료'
+                : subscription?.status
+                  ? formatSubscriptionStatus(subscription.status)
+                  : '알 수 없음'}
             </p>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-              이용 가능까지: {periodEnd}
-            </p>
-            {trialDaysRemaining !== null ? (
-              <p className="mt-1 text-sm text-blue-700 dark:text-blue-300">
-                무료 체험 D-{trialDaysRemaining}
+            {subscription?.complimentary ? (
+              <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">
+                운영자가 영구 무료 회원으로 설정한 계정입니다. 결제 없이 이용할 수 있습니다.
               </p>
-            ) : null}
-            {subscription?.nextBilling ? (
-              <div className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-300">
-                <p>정가: {formatKrw(subscription.nextBilling.planPrice)}</p>
-                {subscription.nextBilling.discountAmount -
-                  subscription.nextBilling.pointAmountUsed >
-                0 ? (
-                  <p>
-                    할인: -
-                    {formatKrw(
-                      subscription.nextBilling.discountAmount -
-                        subscription.nextBilling.pointAmountUsed
-                    )}
-                  </p>
-                ) : null}
-                {subscription.nextBilling.pointAmountUsed > 0 ? (
-                  <p>포인트: -{formatKrw(subscription.nextBilling.pointAmountUsed)}</p>
-                ) : null}
-                <p className="font-medium text-gray-900 dark:text-gray-100">
-                  다음 청구 예정액: {formatKrw(subscription.nextBilling.billedAmount)}
-                  {subscription.plan?.interval
-                    ? ` / ${formatBillingInterval(subscription.plan.interval)}`
-                    : ''}
-                </p>
-              </div>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/billing/checkout"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white"
-            >
-              구독 시작 / 카드 등록
-            </Link>
-            {!subscription?.cancelAtPeriodEnd ? (
-              <button
-                type="button"
-                disabled={canceling}
-                onClick={handleCancel}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 disabled:opacity-60 dark:border-neutral-700 dark:text-gray-200"
-              >
-                {canceling ? '처리 중...' : '해지 예약'}
-              </button>
             ) : (
               <>
-                <span className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
-                  해지 예약됨 ({periodEnd}까지 이용)
-                </span>
-                <button
-                  type="button"
-                  disabled={resuming}
-                  onClick={handleResumeCancel}
-                  className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"
-                >
-                  {resuming ? '처리 중...' : '해지 예약 취소'}
-                </button>
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                  이용 가능까지: {periodEnd}
+                </p>
+                {trialDaysRemaining !== null ? (
+                  <p className="mt-1 text-sm text-blue-700 dark:text-blue-300">
+                    무료 체험 D-{trialDaysRemaining}
+                  </p>
+                ) : null}
+                {subscription?.nextBilling ? (
+                  <div className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-300">
+                    <p>정가: {formatKrw(subscription.nextBilling.planPrice)}</p>
+                    {subscription.nextBilling.discountAmount -
+                      subscription.nextBilling.pointAmountUsed >
+                    0 ? (
+                      <p>
+                        할인: -
+                        {formatKrw(
+                          subscription.nextBilling.discountAmount -
+                            subscription.nextBilling.pointAmountUsed
+                        )}
+                      </p>
+                    ) : null}
+                    {subscription.nextBilling.pointAmountUsed > 0 ? (
+                      <p>포인트: -{formatKrw(subscription.nextBilling.pointAmountUsed)}</p>
+                    ) : null}
+                    <p className="font-medium text-gray-900 dark:text-gray-100">
+                      다음 청구 예정액: {formatKrw(subscription.nextBilling.billedAmount)}
+                      {subscription.plan?.interval
+                        ? ` / ${formatBillingInterval(subscription.plan.interval)}`
+                        : ''}
+                    </p>
+                  </div>
+                ) : null}
               </>
             )}
           </div>
+          {!subscription?.complimentary ? (
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/billing/checkout"
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                구독 시작 / 카드 등록
+              </Link>
+              {!subscription?.cancelAtPeriodEnd ? (
+                <button
+                  type="button"
+                  disabled={canceling}
+                  onClick={handleCancel}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 disabled:opacity-60 dark:border-neutral-700 dark:text-gray-200"
+                >
+                  {canceling ? '처리 중...' : '해지 예약'}
+                </button>
+              ) : (
+                <>
+                  <span className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-600 dark:bg-zinc-800 dark:text-gray-300">
+                    해지 예약됨 ({periodEnd}까지 이용)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={resuming}
+                    onClick={handleResumeCancel}
+                    className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"
+                  >
+                    {resuming ? '처리 중...' : '해지 예약 취소'}
+                  </button>
+                </>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
 

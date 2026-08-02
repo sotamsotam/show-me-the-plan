@@ -443,9 +443,11 @@ export default function SettingsForm() {
             구독 · 결제
           </p>
           <p className="mt-1 text-sm text-blue-800 dark:text-blue-200">
-            {account?.subscription?.isAccessAllowed
-              ? `현재 이용 가능 (${account.subscription.status})`
-              : '체험 또는 구독이 필요합니다.'}
+            {account?.subscription?.complimentary
+              ? '영구 무료 회원으로 이용 중입니다.'
+              : account?.subscription?.isAccessAllowed
+                ? `현재 이용 가능 (${account.subscription.status})`
+                : '체험 또는 구독이 필요합니다.'}
           </p>
           {account?.subscription ? (
             <div className="mt-4">

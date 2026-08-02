@@ -9,7 +9,11 @@ interface SubscriptionStatusBannerProps {
 export default function SubscriptionStatusBanner({
   subscription,
 }: SubscriptionStatusBannerProps) {
-  if (!subscription?.isAccessAllowed || subscription.status !== 'trialing') {
+  if (
+    !subscription?.isAccessAllowed ||
+    subscription.complimentary ||
+    subscription.status !== 'trialing'
+  ) {
     return null;
   }
 
