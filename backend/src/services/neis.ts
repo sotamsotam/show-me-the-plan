@@ -265,14 +265,58 @@ export function parseIsoDateToYmd(isoDate: string): string {
   return isoDate.replace(/-/g, '');
 }
 
+/**
+ * 한국 초·중·고 기준: 1학기 3~7월, 2학기 8~2월.
+ * 7월이 2학기가 되는 경우는 없고, 8월부터는 2학기로 본다.
+ */
 export function getAcademicYearAndSemester(ymd: string): { ay: string; sem: string } {
   const year = Number(ymd.slice(0, 4));
   const month = Number(ymd.slice(4, 6));
 
   const ay = month >= 3 ? String(year) : String(year - 1);
-  const sem = month >= 3 && month <= 8 ? '1' : '2';
+  const sem = month >= 3 && month <= 7 ? '1' : '2';
 
   return { ay, sem };
+}
+
+/**
+ * 주간처럼 한 학기 안이면 SEM을 넣어 정확히 조회한다.
+ * 월간처럼 7월→8월(또는 2월→3월)에 걸치면 SEM(필요 시 AY)을 빼서
+ * 날짜 범위만으로 양 학기 행을 한 번에 받는다. fallback 재호출은 하지 않는다.
+ */
+export function buildNeisTimetableQueryParams(params: {
+  atptOfcdcScCode: string;
+  sdSchulCode: string;
+  grade: string;
+  className: string;
+  fromDate: string;
+  toDate: string;
+}): Record<string, string | number> {
+  const from = getAcademicYearAndSemester(params.fromDate);
+  const to = getAcademicYearAndSemester(params.toDate);
+  const sameTerm = from.ay === to.ay && from.sem === to.sem;
+
+  const query: Record<string, string | number> = {
+    ATPT_OFCDC_SC_CODE: params.atptOfcdcScCode,
+    SD_SCHUL_CODE: params.sdSchulCode,
+    GRADE: params.grade,
+    CLASS_NM: params.className,
+    TI_FROM_YMD: params.fromDate,
+    TI_TO_YMD: params.toDate,
+  };
+
+  if (sameTerm) {
+    query.AY = from.ay;
+    query.SEM = from.sem;
+    return query;
+  }
+
+  // 학년도까지 걸치면 AY 필터도 한쪽만 남기면 반대쪽 행이 빠질 수 있음.
+  if (from.ay === to.ay) {
+    query.AY = from.ay;
+  }
+
+  return query;
 }
 
 const OFF_DAY_LABELS = new Set(['휴업일', '공휴일']);
@@ -531,8 +575,6 @@ async function fetchSchoolTimetableFromNeis(
     throw new Error('지원하지 않는 학교 구분입니다.');
   }
 
-  const { ay, sem } = getAcademicYearAndSemester(params.fromDate);
-
   const scheduleParams = {
     atptOfcdcScCode: params.atptOfcdcScCode,
     sdSchulCode: params.sdSchulCode,
@@ -540,17 +582,17 @@ async function fetchSchoolTimetableFromNeis(
     toDate: params.toDate,
   };
 
+  const timetableQuery = buildNeisTimetableQueryParams({
+    atptOfcdcScCode: params.atptOfcdcScCode,
+    sdSchulCode: params.sdSchulCode,
+    grade: params.grade,
+    className: params.className,
+    fromDate: params.fromDate,
+    toDate: params.toDate,
+  });
+
   const [timetableRows, scheduleRows] = await Promise.all([
-    fetchNeisAll(endpoint, {
-      ATPT_OFCDC_SC_CODE: params.atptOfcdcScCode,
-      SD_SCHUL_CODE: params.sdSchulCode,
-      GRADE: params.grade,
-      CLASS_NM: params.className,
-      TI_FROM_YMD: params.fromDate,
-      TI_TO_YMD: params.toDate,
-      AY: ay,
-      SEM: sem,
-    }),
+    fetchNeisAll(endpoint, timetableQuery),
     fetchSchoolScheduleRows(scheduleParams).catch(() => [] as NeisRow[]),
   ]);
 
