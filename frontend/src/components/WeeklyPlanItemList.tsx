@@ -22,9 +22,16 @@ import {
 import {
   composeStudyPlanTitle,
   createEmptyStudyPlanTitleParts,
+  toggleStudyPlanTitleListSelection,
   type StudyPlanTitleParts,
 } from '@/lib/study-plan-title-builder';
 import type { StudyPlanTodo } from '@/lib/study-plan-todo';
+
+export interface WeeklyPlanItemListAdviceButton {
+  label?: string;
+  onClick: () => void;
+  disabled?: boolean;
+}
 
 export interface WeeklyPlanItemListProps {
   items: WeeklyPlanItem[];
@@ -36,6 +43,52 @@ export interface WeeklyPlanItemListProps {
   inputLabel?: string;
   textbooks?: string[];
   studyMethods?: string[];
+  adviceButton?: WeeklyPlanItemListAdviceButton;
+}
+
+function MultiPresetChipRow({
+  label,
+  items,
+  selectedItems,
+  disabled,
+  onToggle,
+}: {
+  label: string;
+  items: string[];
+  selectedItems: string[];
+  disabled?: boolean;
+  onToggle: (value: string) => void;
+}) {
+  if (items.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-1">
+      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((item) => {
+          const isSelected = selectedItems.includes(item);
+
+          return (
+            <button
+              key={item}
+              type="button"
+              disabled={disabled}
+              onClick={() => onToggle(item)}
+              className={`rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-50 ${
+                isSelected
+                  ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-100'
+                  : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100 dark:border-neutral-600 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700'
+              }`}
+            >
+              {item}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function PresetChipRow({
@@ -87,6 +140,27 @@ function inputValueFromTitleParts(parts: StudyPlanTitleParts): string {
   return composeStudyPlanTitle({ ...parts, rangeSuffix: '' });
 }
 
+function AdviceIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      className="h-3.5 w-3.5 shrink-0"
+      aria-hidden
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M10 3.5a4.5 4.5 0 0 0-4.5 4.5v1.25a4.5 4.5 0 0 0 9 0V8a4.5 4.5 0 0 0-4.5-4.5Z"
+      />
+      <path strokeLinecap="round" d="M8.5 17.25h3M9.25 14.25h1.5" />
+    </svg>
+  );
+}
+
 function ScheduledPendingIcon() {
   return (
     <svg
@@ -135,6 +209,7 @@ export default function WeeklyPlanItemList({
   inputLabel,
   textbooks = [],
   studyMethods = [],
+  adviceButton,
 }: WeeklyPlanItemListProps) {
   const [inputValue, setInputValue] = useState('');
   const [titleParts, setTitleParts] = useState(createEmptyStudyPlanTitleParts());
@@ -191,10 +266,14 @@ export default function WeeklyPlanItemList({
     addTitles([inputValue]);
   }
 
-  function handleSelectTextbook(textbook: string | null) {
+  function handleToggleTextbook(textbook: string) {
     const nextParts: StudyPlanTitleParts = {
       ...titleParts,
-      selectedTextbook: textbook,
+      selectedTextbooks: toggleStudyPlanTitleListSelection(
+        titleParts.selectedTextbooks,
+        textbook,
+        textbooks
+      ),
     };
     setTitleParts(nextParts);
     setInputValue(inputValueFromTitleParts(nextParts));
@@ -489,12 +568,12 @@ export default function WeeklyPlanItemList({
 
       {showPresets ? (
         <div className="space-y-2 rounded-lg border border-dashed border-gray-200 bg-white p-2 dark:border-neutral-700 dark:bg-white">
-          <PresetChipRow
+          <MultiPresetChipRow
             label="교재명"
             items={textbooks}
-            selected={titleParts.selectedTextbook}
+            selectedItems={titleParts.selectedTextbooks}
             disabled={disabled || atCapacity}
-            onSelect={handleSelectTextbook}
+            onToggle={handleToggleTextbook}
           />
           <PresetChipRow
             label="공부방법"
@@ -503,6 +582,20 @@ export default function WeeklyPlanItemList({
             disabled={disabled || atCapacity}
             onSelect={handleSelectStudyMethod}
           />
+        </div>
+      ) : null}
+
+      {adviceButton ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={adviceButton.onClick}
+            disabled={disabled || adviceButton.disabled}
+            className="inline-flex items-center gap-1 rounded-md border border-[#1b76e0]/40 bg-[#1b76e0]/5 px-2 py-0.5 text-[11px] font-medium leading-tight text-[#1b76e0] transition-colors hover:bg-[#1b76e0]/10 disabled:opacity-50 dark:border-[#3b8eea]/50 dark:bg-[#1b76e0]/10 dark:text-[#6eb0ff] dark:hover:bg-[#1b76e0]/20"
+          >
+            <AdviceIcon />
+            <span>{adviceButton.label ?? '조언'}</span>
+          </button>
         </div>
       ) : null}
 

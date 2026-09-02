@@ -2279,8 +2279,16 @@ body:has([data-dashboard-app]) {
   border-bottom: 2px solid #d1d5db;
 }
 
+.exam-prep-weekly-plan-table tbody tr {
+  height: 1px;
+}
+
 .exam-prep-weekly-plan-subject-cell {
   background-color: #fff;
+}
+
+.exam-prep-weekly-plan-subject-cell.flex {
+  height: 100%;
 }
 
 .exam-prep-weekly-plan-subject-cell:not(:last-child) {

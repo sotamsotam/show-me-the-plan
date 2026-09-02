@@ -25,6 +25,7 @@ import ResponsiveOverlay from '@/components/ResponsiveOverlay';
 import {
   composeStudyPlanTitle,
   createEmptyStudyPlanTitleParts,
+  toggleStudyPlanTitleListSelection,
   type StudyPlanTitleParts,
 } from '@/lib/study-plan-title-builder';
 import { buildOccurrenceDetachRequest } from '@/lib/study-plan-todo-occurrence';
@@ -205,10 +206,14 @@ export default function StudyPlanTodoForm({
     });
   }
 
-  function handleSelectTextbook(selectedTextbook: string | null) {
+  function handleToggleTextbook(textbook: string) {
     applyTitleParts((prev) => ({
       ...prev,
-      selectedTextbook,
+      selectedTextbooks: toggleStudyPlanTitleListSelection(
+        prev.selectedTextbooks,
+        textbook,
+        subjectTextbooks
+      ),
     }));
   }
 
@@ -518,10 +523,10 @@ export default function StudyPlanTodoForm({
             <StudyPlanTitlePresetChips
               textbooks={subjectTextbooks}
               studyMethods={subjectStudyMethods}
-              selectedTextbook={titleParts.selectedTextbook}
+              selectedTextbooks={titleParts.selectedTextbooks}
               selectedStudyMethod={titleParts.selectedStudyMethod}
               rangeSuffix={titleParts.rangeSuffix}
-              onSelectTextbook={handleSelectTextbook}
+              onToggleTextbook={handleToggleTextbook}
               onSelectStudyMethod={handleSelectStudyMethod}
               onRangeChange={handleRangeChange}
               disabled={loading || deleting}

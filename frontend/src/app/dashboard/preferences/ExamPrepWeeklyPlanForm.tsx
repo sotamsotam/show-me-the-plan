@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type Chan
 import ExamPrepExcelImportModal from '@/app/dashboard/preferences/ExamPrepExcelImportModal';
 import ExamPrepTemplateLoadModal from '@/app/dashboard/preferences/ExamPrepTemplateLoadModal';
 import ExamPrepTemplateSaveModal from '@/app/dashboard/preferences/ExamPrepTemplateSaveModal';
+import ExamPrepWeeklyPlanAdviceModal from '@/app/dashboard/preferences/ExamPrepWeeklyPlanAdviceModal';
 import ExcelIcon from '@/components/ExcelIcon';
 import { useStudentApi } from '@/hooks/useStudentApi';
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning';
@@ -58,10 +59,27 @@ import {
   type ExamPrepExcelImportPreview,
   type ParseExamPrepExcelResult,
 } from '@/lib/exam-prep-weekly-plan-excel';
+import {
+  isExamPrepManualAdviceAvailable,
+  resolveExamPrepManualAdvice,
+  type ExamPrepManualAdviceResult,
+} from '@/lib/exam-prep-manual-advice';
 import type { UserSubject } from '@/lib/user-subject';
 
 const UNSAVED_EXAM_PREP_WEEKLY_PLAN_MESSAGE =
   '작성내용이 저장되지 않았습니다. 저장하시려면 공부계획 저장 버튼을 눌러주세요. 저장 없이 이동하시겠습니까?';
+
+const EMPTY_EXAM_PREP_MANUAL_ADVICE: ExamPrepManualAdviceResult = {
+  weekGuide: null,
+  subjectSection: null,
+  matchKind: 'none',
+  fallbackMessage: null,
+};
+
+type ExamPrepAdviceContext = {
+  weekNumber: number;
+  subject: UserSubject;
+};
 
 function formatExamDateRange(firstDay: string, lastDay: string): string {
   const format = (ymd: string) =>
@@ -133,6 +151,7 @@ export default function ExamPrepWeeklyPlanForm() {
     useState<ExamPrepExcelImportPreview | null>(null);
   const [parsedExcelImport, setParsedExcelImport] =
     useState<ParseExamPrepExcelResult | null>(null);
+  const [adviceContext, setAdviceContext] = useState<ExamPrepAdviceContext | null>(null);
   const excelFileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedPreview = useMemo(
@@ -151,6 +170,18 @@ export default function ExamPrepWeeklyPlanForm() {
     () => listPrepWeekNumbers(getWeeksForSlot(selectedRoundSlot, examPrepWeeksByRound)),
     [examPrepWeeksByRound, selectedRoundSlot]
   );
+
+  const activeAdvice = useMemo(() => {
+    if (!adviceContext) {
+      return EMPTY_EXAM_PREP_MANUAL_ADVICE;
+    }
+
+    return resolveExamPrepManualAdvice(
+      adviceContext.weekNumber,
+      adviceContext.subject,
+      subjects
+    );
+  }, [adviceContext, subjects]);
 
   const currentWeekCount = useMemo(
     () => getWeeksForSlot(selectedRoundSlot, examPrepWeeksByRound),
@@ -828,6 +859,14 @@ export default function ExamPrepWeeklyPlanForm() {
                                 studyMethods={subject.studyMethods}
                                 placeholder="이번 주 공부 항목"
                                 disabled={saving}
+                                adviceButton={
+                                  isExamPrepManualAdviceAvailable(weekNumber)
+                                    ? {
+                                        onClick: () =>
+                                          setAdviceContext({ weekNumber, subject }),
+                                      }
+                                    : undefined
+                                }
                               />
                             </td>
                           );
@@ -901,6 +940,14 @@ export default function ExamPrepWeeklyPlanForm() {
         actionError={templateActionError}
         onApply={handleApplyTemplate}
         onDelete={handleDeleteTemplate}
+      />
+
+      <ExamPrepWeeklyPlanAdviceModal
+        open={adviceContext !== null}
+        onClose={() => setAdviceContext(null)}
+        weekNumber={adviceContext?.weekNumber ?? 1}
+        subjectLabel={adviceContext?.subject.label ?? ''}
+        advice={activeAdvice}
       />
     </section>
   );

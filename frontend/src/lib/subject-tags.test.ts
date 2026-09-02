@@ -36,7 +36,7 @@ describe('subject tags flow', () => {
   it('composeStudyPlanTitle builds title from chip selections', () => {
     expect(
       composeStudyPlanTitle({
-        selectedTextbook: '교과서',
+        selectedTextbooks: ['교과서'],
         selectedStudyMethod: '단권화정리',
         rangeSuffix: '2과 - 3과',
       })
