@@ -173,7 +173,11 @@ function resolveAdviceCategory(
     return { category: subject.id, fromLabel: false };
   }
 
-  const found = findUserSubject(subject.id, subjects ?? [subject]);
+  if (subject.category) {
+    return { category: subject.category, fromLabel: false };
+  }
+
+  const found = findUserSubject(subject.id, subjects);
   if (found?.category) {
     return { category: found.category, fromLabel: false };
   }
