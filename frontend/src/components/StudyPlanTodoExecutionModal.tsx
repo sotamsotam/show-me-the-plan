@@ -31,6 +31,7 @@ interface StudyPlanTodoExecutionModalProps {
   todo: ExpandedStudyPlanTodoEvent | null;
   studyPlanTodo?: StudyPlanTodo | null;
   examPrepWeeksByRound?: ExamPrepWeeksByRound;
+  ensureExamPrepPlansReady?: () => Promise<ExamPrepWeeksByRound | null>;
   existingRecord?: StudyPlanExecutionRecord;
   onClose: () => void;
   onSaved: () => void;
@@ -178,6 +179,7 @@ export default function StudyPlanTodoExecutionModal({
   todo,
   studyPlanTodo = null,
   examPrepWeeksByRound,
+  ensureExamPrepPlansReady,
   existingRecord,
   onClose,
   onSaved,
@@ -447,20 +449,24 @@ export default function StudyPlanTodoExecutionModal({
       }
 
       const weeklyPlanSource = studyPlanTodo?.weeklyPlanSource;
-      if (
-        status === 'incomplete' &&
-        weeklyPlanSource?.kind === 'exam-prep' &&
-        examPrepWeeksByRound
-      ) {
-        const defaultWeek = resolveDefaultCarryOverWeek(
-          weeklyPlanSource.weekNumber,
-          examPrepWeeksByRound,
-          weeklyPlanSource.roundSlot
-        );
-        setCarryOverWeek(defaultWeek ?? weeklyPlanSource.weekNumber + 1);
-        setShowIncompleteActions(true);
-        triggerHaptic('success');
-        return;
+      if (status === 'incomplete' && weeklyPlanSource?.kind === 'exam-prep') {
+        let weeksByRound = examPrepWeeksByRound ?? null;
+
+        if (!weeksByRound && ensureExamPrepPlansReady) {
+          weeksByRound = await ensureExamPrepPlansReady();
+        }
+
+        if (weeksByRound) {
+          const defaultWeek = resolveDefaultCarryOverWeek(
+            weeklyPlanSource.weekNumber,
+            weeksByRound,
+            weeklyPlanSource.roundSlot
+          );
+          setCarryOverWeek(defaultWeek ?? weeklyPlanSource.weekNumber + 1);
+          setShowIncompleteActions(true);
+          triggerHaptic('success');
+          return;
+        }
       }
 
       onSaved();

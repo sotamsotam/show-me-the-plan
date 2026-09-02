@@ -461,13 +461,13 @@ export default function StudyPlanDayTimeline({
   );
 
   const plannedBlocks = useMemo(
-    () => buildPlannedTodoBlocks(dayTodos),
-    [dayTodos]
+    () => buildPlannedTodoBlocks(dayTodos, profileSubjects),
+    [dayTodos, profileSubjects]
   );
 
   const executedBlocks = useMemo(
-    () => buildExecutedTodoBlocks(dayTodos, todosById),
-    [dayTodos, todosById]
+    () => buildExecutedTodoBlocks(dayTodos, todosById, profileSubjects),
+    [dayTodos, todosById, profileSubjects]
   );
 
   const scheduleSegments = useMemo(

@@ -9,7 +9,8 @@ import {
 } from '@/lib/exam-prep-weekly-plans-context';
 import type { ExamPrepWeeklyPlans } from '@/lib/exam-prep-weekly-plan';
 
-export function useExamPrepWeeklyPlansContext() {
+export function useExamPrepWeeklyPlansContext(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const { withStudent, studentUserId } = useStudentApi();
   const [context, setContext] = useState<ExamPrepWeeklyPlansContext>(
     createEmptyExamPrepWeeklyPlansContext
@@ -27,7 +28,7 @@ export function useExamPrepWeeklyPlansContext() {
     []
   );
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<ExamPrepWeeklyPlansContext> => {
     setLoading(true);
     setError(null);
 
@@ -35,17 +36,24 @@ export function useExamPrepWeeklyPlansContext() {
 
     if (result.ok) {
       setContext(result.context);
-    } else {
-      setContext(createEmptyExamPrepWeeklyPlansContext());
-      setError(result.error ?? null);
+      setLoading(false);
+      return result.context;
     }
 
+    const empty = createEmptyExamPrepWeeklyPlansContext();
+    setContext(empty);
+    setError(result.error ?? null);
     setLoading(false);
+    return empty;
   }, [withStudent]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh, studentUserId]);
+    if (!enabled) {
+      return;
+    }
+
+    void refresh();
+  }, [enabled, refresh, studentUserId]);
 
   return { context, loading, error, refresh, patchPlans };
 }

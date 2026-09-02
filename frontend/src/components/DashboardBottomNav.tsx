@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ResponsiveOverlay from '@/components/ResponsiveOverlay';
 import {
   MoreNavIcon,
@@ -75,13 +75,29 @@ function PerformanceTabIcon({
 export default function DashboardBottomNav({ variant }: DashboardBottomNavProps) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [prefetchPerformance, setPrefetchPerformance] = useState(false);
   const today = getTodayIsoDate();
   const performanceRangeEnd = useMemo(() => shiftIsoDate(today, 60), [today]);
+
+  useEffect(() => {
+    if (variant !== 'student') {
+      return;
+    }
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => setPrefetchPerformance(true));
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const timeoutId = window.setTimeout(() => setPrefetchPerformance(true), 1500);
+    return () => window.clearTimeout(timeoutId);
+  }, [variant]);
+
   const { schedules: performanceSchedules } = useUserSchedulesInRange({
     start: today,
     end: performanceRangeEnd,
     scheduleCategory: 'performance',
-    enabled: variant === 'student',
+    enabled: variant === 'student' && prefetchPerformance,
   });
   const upcomingPerformanceCount = useMemo(
     () => countUpcomingPerformanceAssessments(performanceSchedules, today),

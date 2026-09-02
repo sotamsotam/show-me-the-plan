@@ -56,16 +56,21 @@ export default function StudyPlanTodoPage() {
     () => selectedDate.replaceAll('-', ''),
     [selectedDate]
   );
+  const [modalOpen, setModalOpen] = useState(false);
   const { countdown } = useExamCountdown({ referenceYmd });
   const { context: examPrepPlansContext, refresh: refreshExamPrepPlans } =
-    useExamPrepWeeklyPlansContext();
+    useExamPrepWeeklyPlansContext({ enabled: modalOpen });
+
+  const ensureExamPrepPlansReady = useCallback(async () => {
+    const context = await refreshExamPrepPlans();
+    return context.examPrepWeeksByRound;
+  }, [refreshExamPrepPlans]);
   const [viewMode, setViewMode] = useState<DayViewMode>('combined');
   const [timetableEvents, setTimetableEvents] = useState<EventInput[]>([]);
   const [timetableLoading, setTimetableLoading] = useState(false);
   const [timetableError, setTimetableError] = useState('');
   const [error, setError] = useState('');
   const isMobile = useMatchMedia(MOBILE_MEDIA_QUERY);
-  const [modalOpen, setModalOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<StudyPlanTodoFormMode>('create');
   const [formInitial, setFormInitial] = useState<StudyPlanTodoFormInitial | undefined>();
@@ -105,7 +110,7 @@ export default function StudyPlanTodoPage() {
     () => [...timetableEvents, ...userScheduleEvents],
     [timetableEvents, userScheduleEvents]
   );
-  const loading = timetableLoading || studyPlanTodosLoading || userSchedulesLoading;
+  const todosLoading = studyPlanTodosLoading;
   const loadError = timetableError || studyPlanTodosError || userSchedulesError;
 
   const todosById = useMemo(
@@ -140,6 +145,18 @@ export default function StudyPlanTodoPage() {
 
   const fetchTimetableEvents = useCallback(async () => {
     const fetchId = ++fetchIdRef.current;
+
+    if (neisProfileLoading) {
+      return;
+    }
+
+    if (!usesNeisTimetable) {
+      setTimetableEvents([]);
+      setTimetableError('');
+      setTimetableLoading(false);
+      return;
+    }
+
     setTimetableLoading(true);
     setTimetableError('');
 
@@ -149,15 +166,6 @@ export default function StudyPlanTodoPage() {
     });
 
     try {
-      const shouldFetchTimetable = !neisProfileLoading && usesNeisTimetable;
-
-      if (!shouldFetchTimetable) {
-        if (fetchId === fetchIdRef.current) {
-          setTimetableEvents([]);
-        }
-        return;
-      }
-
       const timetableRes = await fetch(withStudent(`/api/timetable?${params}`), {
         credentials: 'include',
       });
@@ -184,7 +192,13 @@ export default function StudyPlanTodoPage() {
         setTimetableLoading(false);
       }
     }
-  }, [monthRange.end, monthRange.start, neisProfileLoading, usesNeisTimetable, withStudent]);
+  }, [
+    monthRange.end,
+    monthRange.start,
+    neisProfileLoading,
+    usesNeisTimetable,
+    withStudent,
+  ]);
 
   useEffect(() => {
     void fetchTimetableEvents();
@@ -353,7 +367,7 @@ export default function StudyPlanTodoPage() {
           todosById={todosById}
           dayStamp={dayStamp}
           examCountdown={countdown}
-          loading={loading}
+          loading={todosLoading}
           onTodoClick={handleTodoClick}
           onTodoEdit={handleTodoEdit}
           onAddClick={openCreateForm}
@@ -361,7 +375,7 @@ export default function StudyPlanTodoPage() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="w-full rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-zinc-900">
-            {loading ? (
+            {todosLoading ? (
               <ProgressCardSkeleton />
             ) : (
               <DayStudyTimeProgress
@@ -372,7 +386,7 @@ export default function StudyPlanTodoPage() {
             )}
           </div>
 
-          {loading ? (
+          {todosLoading ? (
             <div className="w-full rounded-xl border border-gray-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-zinc-900">
               <TimelineSkeleton />
             </div>
@@ -384,7 +398,7 @@ export default function StudyPlanTodoPage() {
               dayTodos={dayTodos}
               todosById={todosById}
               scheduleEvents={scheduleEvents}
-              loading={loading}
+              loading={false}
             />
           )}
         </div>
@@ -397,6 +411,7 @@ export default function StudyPlanTodoPage() {
           selectedEvent ? todosById.get(selectedEvent.todoId) ?? null : null
         }
         examPrepWeeksByRound={examPrepPlansContext.examPrepWeeksByRound}
+        ensureExamPrepPlansReady={ensureExamPrepPlansReady}
         existingRecord={existingRecord}
         onClose={handleModalClose}
         onSaved={() => {

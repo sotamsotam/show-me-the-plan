@@ -6,23 +6,22 @@ import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import DashboardBottomNav from '@/components/DashboardBottomNav';
 import SettingsIcon from '@/components/SettingsIcon';
+import { useAccount } from '@/contexts/AccountContext';
 import {
   getDashboardPageTitle,
   MANAGER_NAV_ITEMS,
   STUDENT_DESKTOP_NAV_ITEMS,
 } from '@/lib/dashboard-nav-config';
-import type { AccountInfo } from '@/types/school';
 import { isApprovedManager, isPendingManager, isNeisStudent, isOtherStudent, isAnyStudent, SCHOOL_LEVEL_LABEL } from '@/types/school';
 import SignOutButton from './SignOutButton';
 
 interface DashboardNavProps {
-  account: AccountInfo | null;
   isPendingManager: boolean;
   isApprovedManager: boolean;
 }
 
 function formatUserLabel(
-  account: AccountInfo | null,
+  account: ReturnType<typeof useAccount>['account'],
   username: string | undefined
 ): string | null {
   const profile = account?.profile;
@@ -65,47 +64,13 @@ function navLinkClass(active: boolean, compact = false) {
 }
 
 export default function DashboardNav({
-  account: initialAccount,
   isPendingManager: isPendingManagerProp,
   isApprovedManager: isApprovedManagerProp,
 }: DashboardNavProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [account, setAccount] = useState<AccountInfo | null>(initialAccount);
+  const { account } = useAccount();
   const [isScrolled, setIsScrolled] = useState(false);
-
-  useEffect(() => {
-    setAccount(initialAccount);
-  }, [initialAccount]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadProfile() {
-      try {
-        const res = await fetch('/api/profile/me', { credentials: 'include' });
-        const data = await res.json();
-
-        if (!cancelled && res.ok) {
-          setAccount({
-            user: data.user ?? null,
-            role: data.role ?? null,
-            profile: data.profile ?? null,
-          });
-        }
-      } catch {
-        if (!cancelled) {
-          setAccount(initialAccount);
-        }
-      }
-    }
-
-    loadProfile();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [initialAccount]);
 
   useEffect(() => {
     function handleScroll() {
@@ -127,7 +92,7 @@ export default function DashboardNav({
     return pathname.startsWith(href);
   }
 
-  const activeAccount = account ?? initialAccount;
+  const activeAccount = account;
   const pendingManager = activeAccount
     ? isPendingManager(activeAccount)
     : isPendingManagerProp;

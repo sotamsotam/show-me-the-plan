@@ -1,52 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { useManagerStudent } from '@/contexts/ManagerStudentContext';
+import { useAccount } from '@/contexts/AccountContext';
 import { isNeisStudent } from '@/types/school';
 
 export function useNeisTimetableEnabled() {
+  const { account, hydrated: accountHydrated } = useAccount();
   const { isManagerMode, selectedStudent } = useManagerStudent();
-  const [ownSchoolLevel, setOwnSchoolLevel] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!isManagerMode);
-
-  useEffect(() => {
-    if (isManagerMode) {
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-
-    fetch('/api/profile/me', { credentials: 'include' })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!cancelled) {
-          setOwnSchoolLevel(res.ok ? (data.profile?.schoolLevel ?? null) : null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setOwnSchoolLevel(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isManagerMode]);
+  const { data: session, status: sessionStatus } = useSession();
 
   const schoolLevel = isManagerMode
     ? (selectedStudent?.schoolLevel ?? null)
-    : ownSchoolLevel;
+    : (account?.profile?.schoolLevel ?? session?.user?.schoolLevel ?? null);
+
+  const loading =
+    !isManagerMode &&
+    !schoolLevel &&
+    (sessionStatus === 'loading' || !accountHydrated);
 
   return {
-    loading: isManagerMode ? false : loading,
+    loading,
     usesNeisTimetable: schoolLevel ? isNeisStudent(schoolLevel) : false,
   };
 }

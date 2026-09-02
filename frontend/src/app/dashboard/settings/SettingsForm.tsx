@@ -8,6 +8,7 @@ import SubscriptionPointsSection from '@/components/billing/SubscriptionPointsSe
 import { getMarketingHomeUrl } from '@/lib/account-helpers';
 import PasswordInput from '@/components/PasswordInput';
 import { useProfileSubjectsContext } from '@/contexts/ProfileSubjectsContext';
+import { useAccount } from '@/contexts/AccountContext';
 import {
   SCHOOL_LEVEL_OPTIONS,
   SCHOOL_LEVEL_LABEL,
@@ -21,6 +22,7 @@ import {
 } from '@/types/school';
 
 export default function SettingsForm() {
+  const { updateAccount: syncAccountContext } = useAccount();
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [username, setUsername] = useState('');
@@ -84,6 +86,7 @@ export default function SettingsForm() {
       };
 
       setAccount(nextAccount);
+      syncAccountContext(nextAccount);
 
       if (data.user) {
         setUsername(data.user.username ?? '');
@@ -113,10 +116,10 @@ export default function SettingsForm() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [syncAccountContext]);
 
   useEffect(() => {
-    loadAccount();
+    void loadAccount();
   }, [loadAccount]);
 
   useEffect(() => {
@@ -273,6 +276,13 @@ export default function SettingsForm() {
       user: data.user ?? null,
       role: data.role ?? null,
       profile: data.profile ?? null,
+      subscription: data.subscription ?? null,
+    });
+    syncAccountContext({
+      user: data.user ?? null,
+      role: data.role ?? null,
+      profile: data.profile ?? null,
+      subscription: data.subscription ?? null,
     });
 
     if (data.profile && isNeisStudent(data.profile.schoolLevel)) {

@@ -14,6 +14,7 @@ import {
   type ExpandedStudyPlanTodoEvent,
   type StudyPlanExecutionRecord,
   type PlanSubjectKey,
+  type ProfileSubjectsInput,
   type StudyPlanTodo,
 } from '@/lib/study-plan-todo';
 
@@ -266,7 +267,10 @@ export function buildScheduleBlocks(
   return blocks.sort((a, b) => a.startMinutes - b.startMinutes);
 }
 
-function plannedTodoToBlock(event: ExpandedStudyPlanTodoEvent): TimelineBlock | null {
+function plannedTodoToBlock(
+  event: ExpandedStudyPlanTodoEvent,
+  subjects?: ProfileSubjectsInput
+): TimelineBlock | null {
   const startMinutes = isoToDayOffset(event.start);
   const endMinutes = isoToDayOffset(event.end);
 
@@ -277,7 +281,7 @@ function plannedTodoToBlock(event: ExpandedStudyPlanTodoEvent): TimelineBlock | 
   return {
     id: `planned-${event.id}`,
     kind: 'planned',
-    title: formatStudyPlanEventTitle(event.subject, event.title),
+    title: formatStudyPlanEventTitle(event.subject, event.title, subjects),
     startMinutes,
     endMinutes,
     subject: event.subject,
@@ -289,7 +293,8 @@ function executedTodoToBlock(
   execution: StudyPlanExecutionRecord & {
     executedStartTime: string;
     executedEndTime: string;
-  }
+  },
+  subjects?: ProfileSubjectsInput
 ): TimelineBlock | null {
   const startMinutes = toDayOffsetMinutes(execution.executedStartTime);
   const endMinutes = toDayOffsetMinutes(execution.executedEndTime);
@@ -301,7 +306,7 @@ function executedTodoToBlock(
   return {
     id: `executed-${event.id}`,
     kind: 'executed',
-    title: formatStudyPlanEventTitle(event.subject, event.title),
+    title: formatStudyPlanEventTitle(event.subject, event.title, subjects),
     startMinutes,
     endMinutes,
     subject: event.subject,
@@ -309,12 +314,13 @@ function executedTodoToBlock(
 }
 
 export function buildPlannedTodoBlocks(
-  dayTodos: ExpandedStudyPlanTodoEvent[]
+  dayTodos: ExpandedStudyPlanTodoEvent[],
+  subjects?: ProfileSubjectsInput
 ): TimelineBlock[] {
   const blocks: TimelineBlock[] = [];
 
   for (const todo of dayTodos) {
-    const planned = plannedTodoToBlock(todo);
+    const planned = plannedTodoToBlock(todo, subjects);
 
     if (planned) {
       blocks.push(planned);
@@ -326,7 +332,8 @@ export function buildPlannedTodoBlocks(
 
 export function buildExecutedTodoBlocks(
   dayTodos: ExpandedStudyPlanTodoEvent[],
-  todosById: Map<number, StudyPlanTodo>
+  todosById: Map<number, StudyPlanTodo>,
+  subjects?: ProfileSubjectsInput
 ): TimelineBlock[] {
   const blocks: TimelineBlock[] = [];
 
@@ -337,7 +344,7 @@ export function buildExecutedTodoBlocks(
       continue;
     }
 
-    const executed = executedTodoToBlock(todo, execution);
+    const executed = executedTodoToBlock(todo, execution, subjects);
 
     if (executed) {
       blocks.push(executed);
@@ -352,10 +359,11 @@ export function buildTimelineBlocks(
   todosById: Map<number, StudyPlanTodo>,
   viewMode: Exclude<DayViewMode, 'combined'>,
   scheduleEvents: EventInput[] = [],
-  date = ''
+  date = '',
+  subjects?: ProfileSubjectsInput
 ): TimelineBlock[] {
   if (viewMode === 'planned') {
-    const planned = buildPlannedTodoBlocks(dayTodos);
+    const planned = buildPlannedTodoBlocks(dayTodos, subjects);
 
     if (!date) {
       return planned;
@@ -366,7 +374,7 @@ export function buildTimelineBlocks(
     );
   }
 
-  return buildExecutedTodoBlocks(dayTodos, todosById);
+  return buildExecutedTodoBlocks(dayTodos, todosById, subjects);
 }
 
 export function computeBlockLabelMarkers(blocks: TimelineBlock[]): BlockLabelMarker[] {
