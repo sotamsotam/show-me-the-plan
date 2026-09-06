@@ -37,7 +37,7 @@ describe('subject tags flow', () => {
     expect(
       composeStudyPlanTitle({
         selectedTextbooks: ['교과서'],
-        selectedStudyMethod: '단권화정리',
+        selectedStudyMethods: ['단권화정리'],
         rangeSuffix: '2과 - 3과',
       })
     ).toBe('교과서 단권화정리 2과 - 3과');

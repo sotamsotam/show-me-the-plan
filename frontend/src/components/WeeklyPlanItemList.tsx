@@ -20,8 +20,9 @@ import {
   type WeeklyPlanItemRowKind,
 } from '@/lib/exam-prep-weekly-plan-item-display';
 import {
-  composeStudyPlanTitle,
+  composeWeeklyPlanDraftTitle,
   createEmptyStudyPlanTitleParts,
+  resolveWeeklyPlanDraftPrefix,
   toggleStudyPlanTitleListSelection,
   type StudyPlanTitleParts,
 } from '@/lib/study-plan-title-builder';
@@ -89,55 +90,6 @@ function MultiPresetChipRow({
       </div>
     </div>
   );
-}
-
-function PresetChipRow({
-  label,
-  items,
-  selected,
-  disabled,
-  onSelect,
-}: {
-  label: string;
-  items: string[];
-  selected: string | null;
-  disabled?: boolean;
-  onSelect: (value: string | null) => void;
-}) {
-  if (items.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="space-y-1">
-      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {items.map((item) => {
-          const isSelected = selected === item;
-
-          return (
-            <button
-              key={item}
-              type="button"
-              disabled={disabled}
-              onClick={() => onSelect(isSelected ? null : item)}
-              className={`rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-50 ${
-                isSelected
-                  ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-100'
-                  : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100 dark:border-neutral-600 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700'
-              }`}
-            >
-              {item}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function inputValueFromTitleParts(parts: StudyPlanTitleParts): string {
-  return composeStudyPlanTitle({ ...parts, rangeSuffix: '' });
 }
 
 function AdviceIcon() {
@@ -212,6 +164,7 @@ export default function WeeklyPlanItemList({
   adviceButton,
 }: WeeklyPlanItemListProps) {
   const [inputValue, setInputValue] = useState('');
+  const [draftPrefix, setDraftPrefix] = useState('');
   const [titleParts, setTitleParts] = useState(createEmptyStudyPlanTitleParts());
   const [inputError, setInputError] = useState('');
   const [dragUnscheduledIndex, setDragUnscheduledIndex] = useState<number | null>(null);
@@ -242,7 +195,18 @@ export default function WeeklyPlanItemList({
 
   function resetDraftFields() {
     setInputValue('');
+    setDraftPrefix('');
     setTitleParts(createEmptyStudyPlanTitleParts());
+  }
+
+  function applyChipDraft(nextParts: StudyPlanTitleParts) {
+    const prefix = resolveWeeklyPlanDraftPrefix(draftPrefix, inputValue, titleParts);
+    setDraftPrefix(prefix);
+    setTitleParts(nextParts);
+    setInputValue(composeWeeklyPlanDraftTitle(prefix, nextParts));
+    if (inputError) {
+      setInputError('');
+    }
   }
 
   function clearTitleEdit() {
@@ -267,31 +231,25 @@ export default function WeeklyPlanItemList({
   }
 
   function handleToggleTextbook(textbook: string) {
-    const nextParts: StudyPlanTitleParts = {
+    applyChipDraft({
       ...titleParts,
       selectedTextbooks: toggleStudyPlanTitleListSelection(
         titleParts.selectedTextbooks,
         textbook,
         textbooks
       ),
-    };
-    setTitleParts(nextParts);
-    setInputValue(inputValueFromTitleParts(nextParts));
-    if (inputError) {
-      setInputError('');
-    }
+    });
   }
 
-  function handleSelectStudyMethod(studyMethod: string | null) {
-    const nextParts: StudyPlanTitleParts = {
+  function handleToggleStudyMethod(studyMethod: string) {
+    applyChipDraft({
       ...titleParts,
-      selectedStudyMethod: studyMethod,
-    };
-    setTitleParts(nextParts);
-    setInputValue(inputValueFromTitleParts(nextParts));
-    if (inputError) {
-      setInputError('');
-    }
+      selectedStudyMethods: toggleStudyPlanTitleListSelection(
+        titleParts.selectedStudyMethods,
+        studyMethod,
+        studyMethods
+      ),
+    });
   }
 
   function commitTitleEdit(itemId: string) {
@@ -542,6 +500,7 @@ export default function WeeklyPlanItemList({
           onChange={(event) => {
             setInputValue(event.target.value);
             if (showPresets) {
+              setDraftPrefix('');
               setTitleParts(createEmptyStudyPlanTitleParts());
             }
             if (inputError) {
@@ -575,12 +534,12 @@ export default function WeeklyPlanItemList({
             disabled={disabled || atCapacity}
             onToggle={handleToggleTextbook}
           />
-          <PresetChipRow
+          <MultiPresetChipRow
             label="공부방법"
             items={studyMethods}
-            selected={titleParts.selectedStudyMethod}
+            selectedItems={titleParts.selectedStudyMethods}
             disabled={disabled || atCapacity}
-            onSelect={handleSelectStudyMethod}
+            onToggle={handleToggleStudyMethod}
           />
         </div>
       ) : null}

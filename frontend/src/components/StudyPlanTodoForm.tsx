@@ -217,10 +217,14 @@ export default function StudyPlanTodoForm({
     }));
   }
 
-  function handleSelectStudyMethod(selectedStudyMethod: string | null) {
+  function handleToggleStudyMethod(studyMethod: string) {
     applyTitleParts((prev) => ({
       ...prev,
-      selectedStudyMethod,
+      selectedStudyMethods: toggleStudyPlanTitleListSelection(
+        prev.selectedStudyMethods,
+        studyMethod,
+        subjectStudyMethods
+      ),
     }));
   }
 
@@ -524,10 +528,10 @@ export default function StudyPlanTodoForm({
               textbooks={subjectTextbooks}
               studyMethods={subjectStudyMethods}
               selectedTextbooks={titleParts.selectedTextbooks}
-              selectedStudyMethod={titleParts.selectedStudyMethod}
+              selectedStudyMethods={titleParts.selectedStudyMethods}
               rangeSuffix={titleParts.rangeSuffix}
               onToggleTextbook={handleToggleTextbook}
-              onSelectStudyMethod={handleSelectStudyMethod}
+              onToggleStudyMethod={handleToggleStudyMethod}
               onRangeChange={handleRangeChange}
               disabled={loading || deleting}
             />

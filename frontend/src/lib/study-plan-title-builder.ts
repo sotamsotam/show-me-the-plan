@@ -1,31 +1,60 @@
 export interface StudyPlanTitleParts {
   selectedTextbooks: string[];
-  selectedStudyMethod: string | null;
+  selectedStudyMethods: string[];
   rangeSuffix: string;
 }
 
 export function createEmptyStudyPlanTitleParts(): StudyPlanTitleParts {
   return {
     selectedTextbooks: [],
-    selectedStudyMethod: null,
+    selectedStudyMethods: [],
     rangeSuffix: '',
   };
 }
 
-export function formatSelectedTextbooks(textbooks: string[]): string | null {
-  if (textbooks.length === 0) {
+export function formatSelectedTitleList(items: string[]): string | null {
+  if (items.length === 0) {
     return null;
   }
 
-  return textbooks.join(', ');
+  return items.join(', ');
+}
+
+export function formatSelectedTextbooks(textbooks: string[]): string | null {
+  return formatSelectedTitleList(textbooks);
 }
 
 export function composeStudyPlanTitle(parts: StudyPlanTitleParts): string {
-  const textbookPart = formatSelectedTextbooks(parts.selectedTextbooks);
+  const textbookPart = formatSelectedTitleList(parts.selectedTextbooks);
+  const studyMethodPart = formatSelectedTitleList(parts.selectedStudyMethods);
 
-  return [textbookPart, parts.selectedStudyMethod, parts.rangeSuffix.trim()]
+  return [textbookPart, studyMethodPart, parts.rangeSuffix.trim()]
     .filter(Boolean)
     .join(' ');
+}
+
+export function hasSelectedStudyPlanTitleChips(parts: StudyPlanTitleParts): boolean {
+  return parts.selectedTextbooks.length > 0 || parts.selectedStudyMethods.length > 0;
+}
+
+export function resolveWeeklyPlanDraftPrefix(
+  currentPrefix: string,
+  inputValue: string,
+  parts: StudyPlanTitleParts
+): string {
+  return hasSelectedStudyPlanTitleChips(parts) ? currentPrefix : inputValue.trim();
+}
+
+export function composeWeeklyPlanDraftTitle(
+  prefix: string,
+  parts: StudyPlanTitleParts
+): string {
+  const chipPart = composeStudyPlanTitle({
+    ...parts,
+    rangeSuffix: '',
+  });
+
+  return [prefix.trim(), chipPart].filter(Boolean).join(' ');
 }
 
 export function toggleStudyPlanTitleSelection(

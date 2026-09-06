@@ -5,13 +5,18 @@ import {
   appendExamPrepWeeklyPlanItemsFromTitles,
   areExamPrepWeeklyPlansEqual,
   clearExamPrepWeeklyPlanScheduledTodoIdByTodoId,
+  copyExamPrepWeeklyPlanWeekAppend,
   createExamPrepWeeklyPlanItem,
+  getExamPrepWeeklyPlanItems,
   getUnscheduledExamPrepWeeklyPlanItemsForCell,
+  hasExamPrepWeekContent,
+  MAX_EXAM_PREP_WEEKLY_PLAN_ITEMS_PER_CELL,
   parseWeeklyPlanItemTitlesFromMultilineText,
   reorderExamPrepWeeklyPlanItems,
   resolveExamPrepWeeklyPlans,
   validateExamPrepWeeklyPlansInput,
   writeExamPrepWeeklyPlanItemsForCell,
+  type ExamPrepWeeklyPlans,
 } from './exam-prep-weekly-plan';
 
 const allowedSubjectIds = new Set(['korean', 'english']);
@@ -171,6 +176,107 @@ describe('appendExamPrepWeeklyPlanItemsFromTitles', () => {
         expect.objectContaining({ title: 'B' }),
       ],
     });
+  });
+});
+
+describe('hasExamPrepWeekContent', () => {
+  it('detects whether a week has items for the given subjects', () => {
+    const plans = resolveExamPrepWeeklyPlans({
+      'sem1-r1': {
+        weeks: {
+          '4': {
+            korean: [{ id: 'item-1', title: '교과서 단권화' }],
+          },
+        },
+      },
+    });
+
+    expect(hasExamPrepWeekContent(plans, 'sem1-r1', 4, ['korean', 'english'])).toBe(true);
+    expect(hasExamPrepWeekContent(plans, 'sem1-r1', 3, ['korean', 'english'])).toBe(false);
+    expect(hasExamPrepWeekContent(plans, 'sem1-r1', 4, ['english'])).toBe(false);
+  });
+});
+
+describe('copyExamPrepWeeklyPlanWeekAppend', () => {
+  it('appends title-only clones and keeps the target week items', () => {
+    const plans = resolveExamPrepWeeklyPlans({
+      'sem1-r1': {
+        weeks: {
+          '4': {
+            korean: [
+              { id: 'scheduled', title: '교과서 단권화', scheduledTodoId: 10 },
+              { id: 'pending', title: '문제풀기' },
+            ],
+          },
+          '3': {
+            korean: [{ id: 'existing', title: '이미 있음' }],
+          },
+        },
+      },
+    });
+
+    const result = copyExamPrepWeeklyPlanWeekAppend(
+      plans,
+      'sem1-r1',
+      4,
+      3,
+      ['korean', 'english']
+    );
+
+    expect('error' in result).toBe(false);
+    if ('error' in result) {
+      return;
+    }
+
+    const targetItems = getExamPrepWeeklyPlanItems(result, 'sem1-r1', 3, 'korean');
+    expect(targetItems.map((item) => item.title)).toEqual([
+      '이미 있음',
+      '교과서 단권화',
+      '문제풀기',
+    ]);
+    expect(targetItems[0]).toEqual({ id: 'existing', title: '이미 있음' });
+    expect(targetItems[1].id).not.toBe('scheduled');
+    expect(targetItems[1].scheduledTodoId).toBeUndefined();
+    expect(getExamPrepWeeklyPlanItems(result, 'sem1-r1', 4, 'korean')).toEqual(
+      getExamPrepWeeklyPlanItems(plans, 'sem1-r1', 4, 'korean')
+    );
+  });
+
+  it('returns an error when the target cell is full', () => {
+    const targetItems = Array.from(
+      { length: MAX_EXAM_PREP_WEEKLY_PLAN_ITEMS_PER_CELL },
+      (_, index) => createExamPrepWeeklyPlanItem(`기존${index}`, `existing-${index}`)
+    );
+    const plans: ExamPrepWeeklyPlans = {
+      'sem1-r1': {
+        weeks: {
+          '4': {
+            korean: [createExamPrepWeeklyPlanItem('복사본', 'source')],
+          },
+          '3': {
+            korean: targetItems,
+          },
+        },
+      },
+    };
+
+    expect(copyExamPrepWeeklyPlanWeekAppend(plans, 'sem1-r1', 4, 3, ['korean'])).toEqual({
+      error: `대상 주차에 이미 칸당 최대 ${MAX_EXAM_PREP_WEEKLY_PLAN_ITEMS_PER_CELL}개가 있어 복사할 수 없습니다.`,
+    });
+  });
+
+  it('returns the same plans when source and target weeks match', () => {
+    const plans = resolveExamPrepWeeklyPlans({
+      'sem1-r1': {
+        weeks: {
+          '4': {
+            korean: [{ id: 'item-1', title: '교과서' }],
+          },
+        },
+      },
+    });
+
+    expect(copyExamPrepWeeklyPlanWeekAppend(plans, 'sem1-r1', 4, 4, ['korean'])).toBe(plans);
   });
 });
 
